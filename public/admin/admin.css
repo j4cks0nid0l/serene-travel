@@ -64,7 +64,7 @@ details.more>summary:hover,details.more[open]>summary{background:var(--tint);bor
 .block h3{font:700 12px var(--head);letter-spacing:.08em;text-transform:uppercase;color:var(--teal);margin:14px 0 2px}
 .image-field{display:flex;gap:16px;align-items:center;margin:16px 0 4px}
 .thumb{flex:none;width:128px;height:88px;border-radius:12px;overflow:hidden;background:var(--tint);border:1px dashed #8FB0B4;display:grid;place-items:center;font-size:12px;color:var(--muted)}
-.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb img,.thumb video{width:100%;height:100%;object-fit:cover;display:block}
 .image-info{display:flex;flex-direction:column;align-items:flex-start;gap:8px;font-size:13.5px}
 .file-button{font-weight:500;display:inline-block;margin:0;position:relative}
 .file-button input{width:1px;height:1px;position:absolute;opacity:0}
