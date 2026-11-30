@@ -1,0 +1,16 @@
+# Serene Travel
+
+> Serene Travel tư vấn combo Vinpearl, khách sạn, resort, tour trong ngày và vé tại Nha Trang, Khánh Hòa. Khách trao đổi nhu cầu, Serene tư vấn và xác nhận thông tin dịch vụ qua Zalo hoặc điện thoại.
+
+## Dịch vụ
+
+- [Combo Vinpearl](https://serene-travel.pages.dev/dich-vu/combo-vinpearl): nghỉ dưỡng và vui chơi theo combo
+- [Khách sạn / Resort](https://serene-travel.pages.dev/dich-vu/khach-san-resort): chọn khách sạn và resort theo phong cách nghỉ dưỡng
+- [Tour trong ngày](https://serene-travel.pages.dev/dich-vu/tour-trong-ngay): tour theo nơi bạn muốn khám phá
+- [Vé các loại](https://serene-travel.pages.dev/dich-vu/ve-cac-loai): vé tham quan và vui chơi
+
+## Liên hệ
+
+- Điện thoại và Zalo: 0327 818 196 (https://zalo.me/0327818196)
+- Trang chủ: https://serene-travel.pages.dev/
+- Sitemap: https://serene-travel.pages.dev/sitemap.xml
