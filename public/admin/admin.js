@@ -13,6 +13,7 @@ const state = {
   range: null, // vị trí con trỏ trong trình soạn thảo
   manageFilter: 'all',
   manageQuery: '',
+  hotelQuery: '',
   importing: false,
 };
 
@@ -125,8 +126,10 @@ async function api(path, method = 'GET', body) {
 
 async function upload(file) {
   if (!file) return '';
-  if (file.size > 5 * 1024 * 1024) throw Error('Ảnh tối đa 5 MB.');
-  showStatus('Đang tải ảnh…');
+  const video = file.type.startsWith('video/');
+  if (video && file.size > 20 * 1024 * 1024) throw Error('Video tối đa 20 MB.');
+  if (!video && file.size > 5 * 1024 * 1024) throw Error('Ảnh tối đa 5 MB.');
+  showStatus(video ? 'Đang tải video…' : 'Đang tải ảnh…');
   return (await api('upload', 'POST', file)).url;
 }
 
@@ -240,15 +243,20 @@ function makeImage(key, label) {
   const thumb = el('div', 'thumb');
   const img = el('img');
   img.alt = '';
+  const vid = document.createElement('video');
+  vid.muted = true;
+  vid.preload = 'metadata';
+  vid.hidden = true;
   const empty = el('span', null, 'Chưa có ảnh');
-  thumb.append(img, empty);
+  thumb.append(img, vid, empty);
+  const allowVideo = key === 'heroImage';
   const info = el('div', 'image-info');
   const title = el('strong', null, label);
   const pick = el('label', 'file-button');
   const word = el('span', null, 'Chọn ảnh');
   const picker = document.createElement('input');
   picker.type = 'file';
-  picker.accept = 'image/jpeg,image/png,image/webp';
+  picker.accept = allowVideo ? 'image/jpeg,image/png,image/webp,video/mp4,video/webm' : 'image/jpeg,image/png,image/webp';
   picker.setAttribute('aria-label', 'Chọn ' + label.toLowerCase());
   pick.append(word, picker);
   info.append(title, pick);
@@ -259,11 +267,21 @@ function makeImage(key, label) {
 
   const sync = () => {
     const v = input.value;
-    img.hidden = !v;
+    const isVideo = /\.(mp4|webm)$/i.test(v);
+    img.hidden = !v || isVideo;
+    vid.hidden = !v || !isVideo;
     empty.hidden = !!v;
-    if (v) img.src = v;
-    else img.removeAttribute('src');
-    word.textContent = v ? 'Đổi ảnh' : 'Chọn ảnh';
+    if (v && isVideo) {
+      vid.src = v;
+      img.removeAttribute('src');
+    } else if (v) {
+      img.src = v;
+      vid.removeAttribute('src');
+    } else {
+      img.removeAttribute('src');
+      vid.removeAttribute('src');
+    }
+    word.textContent = v ? (allowVideo ? 'Đổi ảnh/video' : 'Đổi ảnh') : allowVideo ? 'Chọn ảnh/video' : 'Chọn ảnh';
   };
   imageSyncers[key] = sync;
   picker.onchange = async () => {
@@ -472,10 +490,7 @@ function renderNav() {
   if (groups.some(Boolean)) append(navLabel('Dịch vụ', services.length), ...groups);
 
   // Khách sạn hiển thị ở trang chủ (khi đánh dấu) và được quản lý tại đây.
-  const addHotel = el('button', 'primary new-post', '+ Thêm khách sạn');
-  addHotel.type = 'button';
-  addHotel.onclick = newHotel;
-  append(navLabel('Khách sạn', hotels.length), addHotel, ...hotels.map(pageItem).map(navButton));
+  append(navLabel('Khách sạn', hotels.length), navButton({ title: 'Quản lý khách sạn', active: state.current === 'hotels', run: () => open('hotels') }));
 
   // Cẩm nang
   const newPostButton = el('button', 'primary new-post', '+ Viết bài cẩm nang');
@@ -488,6 +503,45 @@ function renderNav() {
   );
 
   if (!root.children.length) root.append(el('p', 'nav-empty', 'Không tìm thấy mục nào.'));
+}
+
+// ---------- Quản lý khách sạn ----------
+
+function renderHotels() {
+  const q = norm(state.hotelQuery.trim());
+  const rows = available()
+    .filter((x) => x.id.startsWith('hotel-'))
+    .filter((x) => !q || norm((x.title || '') + ' ' + (x.location || '')).includes(q))
+    .sort((a, b) => (a.title || '').localeCompare(b.title || '', 'vi'));
+  const body = $('hotel-rows');
+  body.replaceChildren();
+  for (const x of rows) {
+    const item = findItem(x.id);
+    const st = stateOf(item);
+    const tr = document.createElement('tr');
+    const td = (label, node) => {
+      const c = el('td');
+      c.dataset.label = label;
+      c.append(node);
+      tr.append(c);
+    };
+    const name = el('button', 'row-link', x.title || 'Khách sạn chưa đặt tên');
+    name.type = 'button';
+    name.onclick = () => open(x.id);
+    td('Tên', name);
+    td('Khu vực', document.createTextNode(x.location || '—'));
+    td('Trang chủ', document.createTextNode(x.home === '1' ? 'Có' : 'Không'));
+    td('Trạng thái', el('span', 'badge ' + STATES[st][1], STATES[st][0]));
+    td('Cập nhật', document.createTextNode(item?.updated ? new Date(item.updated).toLocaleDateString('vi-VN') : 'Chưa lưu'));
+    const act = el('button', 'row-act', st === 'live' ? 'Ẩn' : 'Đăng');
+    act.type = 'button';
+    act.onclick = () => toggleState(x.id, st === 'live' ? 'unpublish' : 'publish', act);
+    td('Thao tác', act);
+    body.append(tr);
+  }
+  $('hotel-empty').hidden = rows.length > 0;
+  $('hotel-table').hidden = !rows.length;
+  $('hotel-count').textContent = rows.length + ' khách sạn';
 }
 
 // ---------- Quản lý bài viết ----------
@@ -588,19 +642,24 @@ function open(id, force = false, sec) {
   const item = findItem(id);
   const p = contentOf(id);
   const manage = id === 'manage';
+  const hotels = id === 'hotels';
   const settings = id === 'settings';
   if (settings && sec) state.section = sec;
 
   $('settings').hidden = !settings;
-  $('article').hidden = settings || manage;
+  $('article').hidden = settings || manage || hotels;
+  $('hotels').hidden = !hotels;
   $('manage').hidden = !manage;
-  document.querySelector('.sheet').classList.toggle('managing', manage);
-  $('preview').hidden = settings || manage;
-  $('unpublish').hidden = settings || manage || !item?.published;
+  document.querySelector('.sheet').classList.toggle('managing', manage || hotels);
+  $('preview').hidden = settings || manage || hotels;
+  $('unpublish').hidden = settings || manage || hotels || !item?.published;
 
   if (manage) {
     $('page-title').textContent = 'Quản lý bài viết';
     renderManage();
+  } else if (hotels) {
+    $('page-title').textContent = 'Khách sạn';
+    renderHotels();
   } else if (settings) {
     $('page-title').textContent = specs.find((g) => g.id === state.section)?.title || 'Trang chủ';
     for (const key of Object.keys(fields)) $('setting-' + key).value = p[key] || '';
@@ -618,8 +677,8 @@ function open(id, force = false, sec) {
   state.dirty = false;
   state.range = null;
   $('word-status').textContent = '';
-  if (!manage) setBadge(item);
-  if (manage) showStatus('');
+  if (!manage && !hotels) setBadge(item);
+  if (manage || hotels) showStatus('');
   else if (item?.published) showStatus('Đang có nội dung công khai. Lưu nháp không thay đổi bản đã đăng.');
   else if (stateOf(item) === 'hidden') showStatus('Bài đang ẩn khỏi website. Bấm Đăng lên website để hiển thị lại.');
   else showStatus('Nội dung chưa được đăng.');
@@ -998,6 +1057,11 @@ function bindEvents() {
     state.manageQuery = e.target.value;
     renderManage();
   };
+  $('hotel-search').oninput = (e) => {
+    state.hotelQuery = e.target.value;
+    renderHotels();
+  };
+  $('hotel-add').onclick = newHotel;
   $('title').addEventListener('input', () => {
     $('page-title').textContent = $('title').value || 'Bài viết mới';
   });
