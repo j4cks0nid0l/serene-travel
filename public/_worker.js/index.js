@@ -5,6 +5,7 @@ import {bookingApi,cleanBookingCategories,cleanBookingHotels,cleanBookingPartner
 import {crmApi,publicLead} from './crm.js';
 import {machineApi,postsApi} from './posts.js';
 import {uploadImage} from './media.js';
+import {seoRoute} from './seo.js';
 import {ROLE_LABELS,auditApi,can,logAudit,makePasswordHash,noPerm,resolveActor,staffApi,staffLogin} from './auth.js';
 import {quickApi} from './quick.js';
 import {ctvAdminApi,ctvPriceApi,ctvSvcApi,salesApi} from './ctv.js';
@@ -14,7 +15,7 @@ export default {async fetch(req,env){try{return await handle(req,env)}catch(err)
 
 async function handle(req,env){const u=new URL(req.url),path=u.pathname;
 if(path.startsWith('/media/')){if(req.method!=='GET')return json({error:'Không hỗ trợ.'},405);const key=path.slice(7);if(!/^[a-zA-Z0-9._-]+$/.test(key))return new Response('Not found',{status:404});if(!env.MEDIA)return new Response('Not configured',{status:503});const o=await env.MEDIA.get(key);if(!o)return new Response('Not found',{status:404});return new Response(o.body,{headers:{'content-type':o.httpMetadata?.contentType||'application/octet-stream','cache-control':'public,max-age=31536000,immutable','x-content-type-options':'nosniff'}})}
-if(!path.startsWith('/api/')){const response=await env.ASSETS.fetch(req);const headers=new Headers(response.headers);headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','strict-origin-when-cross-origin');headers.set('Content-Security-Policy',path.startsWith('/admin/booking')?BOOKING_CSP:path.startsWith('/admin')?ADMIN_CSP:CSP);if(path.startsWith('/admin'))headers.set('Cache-Control','no-store');if(path==='/sales'||path.startsWith('/sales/')){headers.set('Cache-Control','no-store');headers.set('X-Robots-Tag','noindex, nofollow')}return new Response(response.body,{status:response.status,headers})}
+if(!path.startsWith('/api/')){const response=(await seoRoute(req,env,path))||await env.ASSETS.fetch(req);const headers=new Headers(response.headers);headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','strict-origin-when-cross-origin');headers.set('Content-Security-Policy',path.startsWith('/admin/booking')?BOOKING_CSP:path.startsWith('/admin')?ADMIN_CSP:CSP);if(path.startsWith('/admin'))headers.set('Cache-Control','no-store');if(path==='/sales'||path.startsWith('/sales/')){headers.set('Cache-Control','no-store');headers.set('X-Robots-Tag','noindex, nofollow')}return new Response(response.body,{status:response.status,headers})}
 if(!env.DB)return json({error:'Chưa kết nối kho nội dung Cloudflare.'},503);
 if(path==='/api/public'&&req.method==='GET'){const {results}=await env.DB.prepare('SELECT id,published,updated FROM content WHERE published IS NOT NULL').all();return json({items:results.map(x=>({id:x.id,...JSON.parse(x.published),updated:x.updated}))})}
 if(path.startsWith('/api/machine/'))return machineApi(req,env,path,u);

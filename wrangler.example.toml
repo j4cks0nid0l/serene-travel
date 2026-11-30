@@ -19,3 +19,5 @@ bucket_name = "serene-images"
 [vars]
 # Email đăng nhập của Chủ (bắt buộc). Để trống thì không ai đăng nhập được với tư cách Chủ.
 ADMIN_EMAIL = "email-cua-chu@example.com"
+# Domain công khai: đổi khi chuyển sang tên miền mới (dùng cho sitemap, canonical, robots.txt).
+SITE_URL = "https://serene-travel.pages.dev"
