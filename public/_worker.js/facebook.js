@@ -68,6 +68,27 @@ export async function fbCheck(env, fbId) {
  return graph(env, 'GET', fbId, {fields: 'is_published,permalink_url'});
 }
 
+// Chỉ hủy khi Facebook xác nhận bài CHƯA đăng. Nếu không đọc được trạng thái thì từ chối, không đoán.
+export async function fbCancelSafe(env, fbId) {
+ const info = await fbCheck(env, fbId);
+ if (info.is_published !== false) throw new FbError('Bài đã được đăng lên Facebook hoặc chưa xác định được trạng thái, nên không hủy được.');
+ await fbCancel(env, fbId);
+}
+
+// Tìm bài hẹn giờ đã có trên Trang (cùng nội dung và cùng giờ), để không tạo bài trùng sau lỗi mạng.
+export async function fbFindScheduled(env, message, unixSec) {
+ const d = await graph(env, 'GET', env.FB_PAGE_ID + '/scheduled_posts', {fields: 'id,message,scheduled_publish_time', limit: 100});
+ const want = String(message).trim();
+ const hit = (d.data || []).find(p => String(p.message || '').trim() === want && Number(p.scheduled_publish_time) === unixSec);
+ return hit ? hit.id : '';
+}
+
+// Kiểm tra kết nối: Trang nào, token có đọc được không.
+export async function fbConnection(env) {
+ const page = await graph(env, 'GET', env.FB_PAGE_ID, {fields: 'id,name'});
+ return {ok: true, page: {id: page.id, name: page.name}};
+}
+
 // Báo lỗi qua Telegram. Không ném lỗi ra ngoài để không làm hỏng việc lưu bài.
 export async function notifyTelegram(env, text) {
  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return;
