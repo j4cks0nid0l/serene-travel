@@ -93,6 +93,7 @@ function card(p){
    actions.append(save,button('Hủy sửa','',()=>{drafts.delete(p.id);editing.delete(p.id);render()}))}}
  if(p.status==='ĐÃ DUYỆT')actions.append(button('Đổi giờ','primary',()=>openSchedule(p,true)));
  if(p.status==='ĐÃ DUYỆT')actions.append(button('Bỏ hẹn giờ','',function(){run([this],async()=>{await api('posts/'+p.id,'PUT',{action:'unapprove',data:{}});filter='NHÁP';await load();show('Đã bỏ hẹn giờ, bài về mục Chờ duyệt.')})}));
+ if(p.status==='LỖI'&&p.platform==='FACEBOOK')actions.append(button('Thử lại','primary',()=>openSchedule(p,false)));
  if(p.status==='LỖI')actions.append(button('Đưa về chờ duyệt','',function(){run([this],async()=>{await api('posts/'+p.id,'PUT',{action:'unapprove',data:{}});filter='NHÁP';await load()})}));
  actions.append(button('Sao chép','',async()=>{try{await navigator.clipboard.writeText(ta.value);show('Đã sao chép nội dung bài.')}catch{ta.select();show('Chưa sao chép tự động được. Nội dung đã được chọn, bấm Ctrl+C.')}}));
  if(p.status!=='ĐÃ ĐĂNG')actions.append(button('Đã đăng','',function(){if(!confirm('Đánh dấu bài này là đã đăng?'))return;run([this],async()=>{await api('posts/'+p.id,'PUT',{action:'posted',data:['ĐÃ DUYỆT','ĐANG ĐĂNG'].includes(p.status)?{}:edits(p)});drafts.delete(p.id);await load();show('Đã đánh dấu đã đăng.')})}));
@@ -116,23 +117,26 @@ function openSchedule(p,again=false){
  target=p;rescheduling=again;$('schedule-title').textContent=again?'Đổi giờ đăng':'Hẹn giờ đăng';const today=nowText.slice(0,10),tomorrow=clock(epoch(nowText)+24*3600000).slice(0,10);
  const date=$('schedule-date');date.min=today;date.value=p.scheduled_at&&p.scheduled_at.slice(0,10)>=today?p.scheduled_at.slice(0,10):tomorrow;
  $('schedule-custom').value='';drawChips();$('schedule-dialog').showModal()}
-function tooSoon(day,time){return epoch(day+' '+time)<Date.now()+5*60000}
+function tooSoon(day,time){return epoch(day+' '+time)<Date.now()+10*60000}
 function drawChips(){
  const root=$('chips');root.replaceChildren();const day=$('schedule-date').value;
  for(const t of times()){const b=button(t,'',()=>confirmTime(t));b.disabled=!day||tooSoon(day,t);root.append(b)}}
 async function confirmTime(time){
  const day=$('schedule-date').value;if(!day){show('Hãy chọn ngày đăng.');return}
- if(tooSoon(day,time)){show('Giờ đăng phải cách hiện tại ít nhất 5 phút.');return}
+ if(tooSoon(day,time)){show('Giờ đăng phải cách hiện tại ít nhất 10 phút.');return}
  const p=target;if(!p)return;const dialogButtons=[...document.querySelectorAll('#schedule-dialog button')];
  await run(dialogButtons,async()=>{
   if(rescheduling){await api('posts/'+p.id,'PUT',{action:'reschedule',data:{scheduled_at:day+' '+time}});$('schedule-dialog').close();filter='ĐÃ DUYỆT';await load();show('Đã đổi giờ đăng sang '+fmt(day+' '+time)+'.');return}
-  const c=edits(p),r=await api('posts/'+p.id,'PUT',{action:'approve',data:{...c,scheduled_at:day+' '+time}});drafts.delete(p.id);editing.delete(p.id);$('schedule-dialog').close();filter='ĐÃ DUYỆT';await load();showReport(p,c,r.original);show('Đã hẹn giờ '+fmt(day+' '+time)+'.')});
+  const c=edits(p),r=await api('posts/'+p.id,'PUT',{action:'approve',data:{...c,scheduled_at:day+' '+time}});drafts.delete(p.id);editing.delete(p.id);$('schedule-dialog').close();
+  if(r.status==='LỖI'){filter='LỖI';await load();show('Facebook chưa nhận bài: '+(r.error||'lỗi không rõ')+' Bấm Thử lại để thử lại.');return}
+  filter='ĐÃ DUYỆT';await load();showReport(p,c,r.original);show('Đã hẹn giờ '+fmt(day+' '+time)+'.')});
  }
 $('schedule-date').onchange=drawChips;
 $('schedule-cancel').onclick=()=>$('schedule-dialog').close();
 $('schedule-custom-ok').onclick=()=>{const t=$('schedule-custom').value;if(!t){show('Hãy nhập giờ.');return}confirmTime(t)};
 async function add(platform){const r=await api('posts','POST',{data:{platform,body:''}});if(r.id)editing.add(r.id);filter='NHÁP';await load();show('Đã thêm bài nháp mới.')}
 $('add-facebook').onclick=function(){run([this],()=>add('FACEBOOK'))};
+$('check-fb').onclick=function(){run([this],async()=>{const r=await api('posts?check=fb');show(r.ok?'Kết nối Facebook tốt. Trang: '+r.page.name:'Chưa kết nối được Facebook: '+(r.error||'lỗi không rõ'))})};
 $('add-threads').onclick=function(){run([this],()=>add('THREADS'))};
 $('logout').onclick=async()=>{if(isDirty()&&!confirm('Có chỉnh sửa chưa lưu. Vẫn đăng xuất?'))return;try{await api('logout','POST');location.href='/admin/'}catch(e){show(e.message)}};
 window.addEventListener('beforeunload',e=>{if(isDirty()){e.preventDefault();e.returnValue=''}});
