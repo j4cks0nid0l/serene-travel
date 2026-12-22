@@ -93,6 +93,7 @@ function card(p){
    actions.append(save,button('Hủy sửa','',()=>{drafts.delete(p.id);editing.delete(p.id);render()}))}}
  if(p.status==='ĐÃ DUYỆT')actions.append(button('Đổi giờ','primary',()=>openSchedule(p,true)));
  if(p.status==='ĐÃ DUYỆT')actions.append(button('Bỏ hẹn giờ','',function(){run([this],async()=>{await api('posts/'+p.id,'PUT',{action:'unapprove',data:{}});filter='NHÁP';await load();show('Đã bỏ hẹn giờ, bài về mục Chờ duyệt.')})}));
+ if(p.status==='LỖI'&&p.platform==='FACEBOOK')actions.append(button('Thử lại','primary',()=>openSchedule(p,false)));
  if(p.status==='LỖI')actions.append(button('Đưa về chờ duyệt','',function(){run([this],async()=>{await api('posts/'+p.id,'PUT',{action:'unapprove',data:{}});filter='NHÁP';await load()})}));
  actions.append(button('Sao chép','',async()=>{try{await navigator.clipboard.writeText(ta.value);show('Đã sao chép nội dung bài.')}catch{ta.select();show('Chưa sao chép tự động được. Nội dung đã được chọn, bấm Ctrl+C.')}}));
  if(p.status!=='ĐÃ ĐĂNG')actions.append(button('Đã đăng','',function(){if(!confirm('Đánh dấu bài này là đã đăng?'))return;run([this],async()=>{await api('posts/'+p.id,'PUT',{action:'posted',data:['ĐÃ DUYỆT','ĐANG ĐĂNG'].includes(p.status)?{}:edits(p)});drafts.delete(p.id);await load();show('Đã đánh dấu đã đăng.')})}));
@@ -116,7 +117,7 @@ function openSchedule(p,again=false){
  target=p;rescheduling=again;$('schedule-title').textContent=again?'Đổi giờ đăng':'Hẹn giờ đăng';const today=nowText.slice(0,10),tomorrow=clock(epoch(nowText)+24*3600000).slice(0,10);
  const date=$('schedule-date');date.min=today;date.value=p.scheduled_at&&p.scheduled_at.slice(0,10)>=today?p.scheduled_at.slice(0,10):tomorrow;
  $('schedule-custom').value='';drawChips();$('schedule-dialog').showModal()}
-function tooSoon(day,time){return epoch(day+' '+time)<Date.now()+5*60000}
+function tooSoon(day,time){return epoch(day+' '+time)<Date.now()+10*60000}
 function drawChips(){
  const root=$('chips');root.replaceChildren();const day=$('schedule-date').value;
  for(const t of times()){const b=button(t,'',()=>confirmTime(t));b.disabled=!day||tooSoon(day,t);root.append(b)}}

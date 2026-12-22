@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS posts (
   error TEXT NOT NULL DEFAULT '',
   note TEXT NOT NULL DEFAULT '',
   posted_at TEXT,
+  fb_post_id TEXT NOT NULL DEFAULT '',
   created TEXT NOT NULL,
   updated TEXT NOT NULL
 );
